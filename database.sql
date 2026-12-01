@@ -1,6 +1,8 @@
--- =========================
--- Tabel siswa
--- =========================
+-- =================================================================ar
+-- Skrip Inisialisasi Database PKL (Siswa & Jurnal)
+-- =================================================================
+
+-- 1. Tabel Siswa
 create table public.siswa (
   id          bigint generated always as identity primary key,
   nama        text not null
@@ -15,9 +17,7 @@ create table public.siswa (
                 check (char_length(kode) between 6 and 12)
 );
 
--- =========================
--- Tabel jurnal
--- =========================
+-- 2. Tabel Jurnal
 create table public.jurnal (
   id          bigint generated always as identity primary key,
   siswa_id    bigint not null
@@ -34,21 +34,20 @@ create table public.jurnal (
   catatan     text,
   dibuat      timestamptz not null default now(),
 
-  -- satu jurnal per siswa per hari
+  -- Satu jurnal per siswa per hari
   constraint jurnal_satu_per_hari unique (siswa_id, tanggal),
 
-  -- revisi wajib punya catatan minimal 5 huruf
+  -- Revisi wajib punya catatan minimal 5 huruf
   constraint jurnal_revisi_wajib_catatan
     check (status <> 'revisi' or char_length(btrim(coalesce(catatan, ''))) >= 5)
 );
 
+-- 3. Indeks untuk Performa
 create index jurnal_siswa_id_idx on public.jurnal(siswa_id);
 create index jurnal_status_idx   on public.jurnal(status);
 
--- =========================
--- Aturan tanggal (dijaga database):
--- tidak boleh di masa depan, paling jauh 7 hari ke belakang
--- =========================
+-- 4. Aturan Tanggal (Validasi Database)
+-- Tidak boleh di masa depan, paling jauh 7 hari ke belakang (Zona waktu Asia/Jakarta)
 create or replace function public.cek_tanggal_jurnal()
 returns trigger
 language plpgsql
@@ -70,13 +69,27 @@ create trigger jurnal_cek_tanggal
 before insert on public.jurnal
 for each row execute function public.cek_tanggal_jurnal();
 
--- =========================
--- Row Level Security: aktif, tanpa policy
--- => kunci publik (anon/authenticated) tidak bisa baca/tulis apa pun.
--- Kunci rahasia (service role) melewati RLS, hanya dipakai di server.
--- =========================
+-- 5. Row Level Security (RLS) & Hak Akses
+-- Mengaktifkan RLS tanpa policy (kunci publik tidak bisa akses langsung)
 alter table public.siswa  enable row level security;
 alter table public.jurnal enable row level security;
 
 revoke all on public.siswa  from anon, authenticated;
 revoke all on public.jurnal from anon, authenticated;
+
+-- Hak akses penuh khusus untuk service_role (sisi server)
+grant usage on schema public to service_role;
+grant select, insert, update, delete on public.siswa  to service_role;
+grant select, insert, update, delete on public.jurnal to service_role;
+grant usage, select on all sequences in schema public to service_role;
+
+-- 6. Data Dummy Pengujian (Opsional)
+insert into public.siswa (nama, kelas, tempat_pkl, pembimbing, kode)
+values ('Siswa Uji', 'XII RPL 1', 'PT Contoh Teknologi', 'Bu Pembimbing', 'PKL-TEST1')
+on conflict (kode) do nothing;
+
+-- 7. Query Pengecekan Hak Akses
+select grantee, privilege_type
+from information_schema.role_table_grants
+where table_schema = 'public' and table_name = 'siswa'
+order by grantee;
