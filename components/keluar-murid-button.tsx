@@ -1,4 +1,4 @@
-import { keluar } from "@/actions/murid";
+import { keluar } from "@/app/actions/murid";
 
 export default function KeluarMuridButton() {
   return (

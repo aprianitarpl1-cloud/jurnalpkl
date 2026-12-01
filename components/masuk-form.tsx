@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState } from "react";
-import { masuk } from "@/actions/murid";
+import { masuk } from "@/app/actions/murid";
 import type { HasilAksi } from "@/lib/validasi";
 
 const awal: HasilAksi = { ok: false };

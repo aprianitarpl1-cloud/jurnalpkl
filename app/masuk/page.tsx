@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { bacaSesi } from "@/lib/session";
@@ -5,12 +6,19 @@ import MasukForm from "@/components/masuk-form";
 
 export const metadata = { title: "Masuk | Jurnal PKL" };
 
-export default async function HalamanMasuk() {
+async function CekSudahMasuk() {
   const sesi = await bacaSesi();
   if (sesi?.peran === "murid") redirect("/jurnal");
+  return null;
+}
 
+export default function HalamanMasuk() {
   return (
     <main className="flex min-h-[calc(100vh-4rem)] items-center justify-center bg-slate-50 px-4 py-12 sm:px-6">
+      <Suspense fallback={null}>
+        <CekSudahMasuk />
+      </Suspense>
+
       <div className="w-full max-w-md">
         <div className="mb-8 text-center">
           <p className="text-sm font-semibold uppercase tracking-wider text-blue-700">
@@ -33,7 +41,10 @@ export default async function HalamanMasuk() {
             Kembali ke beranda
           </Link>
           <span className="mx-2 text-slate-300">|</span>
-          <Link href="/login" className="font-medium text-blue-700 hover:underline">
+          <Link
+            href="/login"
+            className="font-medium text-blue-700 hover:underline"
+          >
             Login admin
           </Link>
         </p>
