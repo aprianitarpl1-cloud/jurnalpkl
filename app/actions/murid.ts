@@ -5,6 +5,9 @@ import { supabaseServer } from "@/lib/supabase-server";
 import { bacaSesi, buatSesi, hapusSesi } from "@/lib/session";
 import { skemaMasuk, galatPerKolom, type HasilAksi } from "@/lib/validasi";
 
+const PESAN_GANGGUAN =
+  "Terjadi gangguan pada sistem. Silakan coba lagi sebentar lagi.";
+
 export async function masuk(
   _sebelumnya: HasilAksi,
   formData: FormData
@@ -21,21 +24,26 @@ export async function masuk(
   // tidak bisa dipakai sebagai wildcard untuk menebak kode.
   const kode = cek.data.kode.toUpperCase();
 
-  const { data, error } = await supabaseServer()
-    .from("siswa")
-    .select("id")
-    .eq("kode", kode)
-    .maybeSingle();
+  let siswaId: number | null = null;
 
-  if (error) {
-    return {
-      ok: false,
-      pesan: "Terjadi gangguan pada sistem. Silakan coba lagi sebentar lagi.",
-      nilai,
-    };
+  try {
+    const { data, error } = await supabaseServer()
+      .from("siswa")
+      .select("id")
+      .eq("kode", kode)
+      .maybeSingle();
+
+    if (error) {
+      console.error("[masuk] Supabase:", error.message);
+      return { ok: false, pesan: PESAN_GANGGUAN, nilai };
+    }
+    siswaId = data ? Number(data.id) : null;
+  } catch (e) {
+    console.error("[masuk] koneksi/konfigurasi gagal:", e);
+    return { ok: false, pesan: PESAN_GANGGUAN, nilai };
   }
 
-  if (!data) {
+  if (siswaId === null) {
     // Jeda singkat memperlambat orang yang menebak kode berulang kali.
     await new Promise((r) => setTimeout(r, 500));
     return {
@@ -45,7 +53,7 @@ export async function masuk(
     };
   }
 
-  await buatSesi({ peran: "murid", siswaId: Number(data.id) });
+  await buatSesi({ peran: "murid", siswaId });
   redirect("/jurnal"); // jangan taruh di dalam try/catch
 }
 
